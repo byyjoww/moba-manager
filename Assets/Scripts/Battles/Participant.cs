@@ -1,3 +1,7 @@
+using Manager.Champions;
+using Manager.Players;
+using Manager.Spells;
+
 namespace Manager.Battles
 {
     public struct Participant
