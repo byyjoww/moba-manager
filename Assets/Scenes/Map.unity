@@ -12179,6 +12179,10 @@ MonoBehaviour:
     scale: 0.7
     fontSize: 5
     root: {fileID: 490716060}
+    minion: {fileID: 4061567071084134693, guid: 83ade1881fea7c3458200ce631e2df78, type: 3}
+    nexus: {fileID: 4061567071084134693, guid: b4ee482f6ba01c648864f36de594395c, type: 3}
+    tower: {fileID: 4061567071084134693, guid: 1f948f6e6746dd341984ea93fa19c546, type: 3}
+    monster: {fileID: 4061567071084134693, guid: 78f923641d56780438eb045a238235cd, type: 3}
 --- !u!1 &519420028
 GameObject:
   m_ObjectHideFlags: 0

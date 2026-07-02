@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Manager.Simulations
 {
-    public struct Simulation
+    public class Simulation
     {
         public Battle Battle;
         public string Winner;

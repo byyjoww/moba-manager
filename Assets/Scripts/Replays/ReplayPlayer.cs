@@ -1,10 +1,13 @@
 using Manager.Simulations;
 using SLS.Core.Logging;
+using SLS.Core.Timers;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Manager.Replays
 {
@@ -15,6 +18,7 @@ namespace Manager.Replays
             public GameObject Root;
             public SpriteRenderer Renderer;
             public TMP_Text Label;
+            public Image Health;
         }
 
         [System.Serializable]
@@ -24,6 +28,10 @@ namespace Manager.Replays
             public float scale = 1f;
             public float fontSize = 1.5f;
             public Transform root = default;
+            public GameObject minion = default;
+            public GameObject nexus = default;
+            public GameObject tower = default;
+            public GameObject monster = default;
         }
 
         private IUnityLogger logger = default;
@@ -112,51 +120,124 @@ namespace Manager.Replays
         {
             if (frame is EntitySpawnedSimulationFrame spawn)
             {
-                var entity = GetOrCreateEntity(spawn.Entity);
+                logger.LogDebug($"Spawning entity {spawn.EntityId}");
+
+                var entity = GetOrCreateEntity(spawn.EntityId, spawn.Type);
                 entity.Root.transform.position = new Vector3(spawn.Position.x, spawn.Position.y, 0f);
             }
 
             if (frame is EntityMovedSimulationFrame move)
             {
-                var entity = GetOrCreateEntity(move.Entity);
-                entity.Root.transform.position = new Vector3(move.Position.x, move.Position.y, 0f);
+                if (TryGetEntity(move.EntityId, out var entity))
+                {
+                    logger.LogDebug($"Moving entity {move.EntityId}");
+                    entity.Root.transform.position = new Vector3(move.Position.x, move.Position.y, 0f);
+                }
+            }
+
+            if (frame is EntityAttackStartedSimulationFrame attack)
+            {
+                if (TryGetEntity(attack.SourceId, out var source) && TryGetEntity(attack.TargetId, out var target))
+                {
+                    logger.LogDebug($"Entity {attack.SourceId} is attacking {attack.TargetId} for {attack.Damage} damage with delay {attack.Delay}");
+                    var timer = Timer.CreateScaledTimer(TimeSpan.FromSeconds(attack.Delay));
+                    timer.OnEnd.AddListener(delegate
+                    {
+                        if (target.Health)
+                        {
+                            target.Health.fillAmount = target.Health.fillAmount - (attack.Damage / 100f);
+                            if (target.Health.fillAmount == 0)
+                            {
+                                target.Root.SetActive(false);
+                            }
+                        }
+
+                        timer?.Dispose();
+                    });
+                    timer.Start();
+                }
             }
         }
 
-        private VisualEntity GetOrCreateEntity(string id)
+        private bool TryGetEntity(string id, out VisualEntity entity)
         {
-            if (entities.TryGetValue(id, out var entity))
+            entities.TryGetValue(id, out entity);
+            return entity != null;
+        }
+
+        private VisualEntity GetOrCreateEntity(string id, string type)
+        {
+            if (TryGetEntity(id, out var entity))
             {
                 return entity;
             }
 
-            var root = new GameObject(id);
-            if (config.root != null) { root.transform.SetParent(config.root); }            
-            root.transform.localScale = Vector3.one * config.scale;
-
-            var renderer = root.AddComponent<SpriteRenderer>();
-            renderer.sprite = CreateCircleSprite();
-            renderer.color = Color.black;
-            renderer.sortingLayerID = SortingLayer.NameToID("Units");
-
-            var labelObject = new GameObject("Label");
-            labelObject.transform.SetParent(root.transform);
-            labelObject.transform.localPosition = new Vector3(0f, 0.8f, 0f);
-
-            var text = labelObject.AddComponent<TextMeshPro>();
-            text.text = id.Split("_").FirstOrDefault();
-            text.fontSize = config.fontSize;
-            text.alignment = TextAlignmentOptions.Center;
-            text.color = Color.black;
-            text.sortingLayerID = SortingLayer.NameToID("UI");
-            text.textWrappingMode = TextWrappingModes.Normal;
-
             entity = new VisualEntity
             {
-                Root = root,
-                Renderer = renderer,
-                Label = text
+                Root = null,
+                Renderer = null,
+                Label = null,
+                Health = null,
             };
+
+            if (type == "minion" || type == "nexus" || type == "tower" || type == "monster")
+            {
+                GameObject prefab = null;
+                switch (type)
+                {
+                    case "minion":
+                        prefab = config.minion;
+                        break;
+                    case "monster":
+                        prefab = config.monster;
+                        break;
+                    case "nexus":
+                        prefab = config.nexus;
+                        break;
+                    case "tower":
+                        prefab = config.tower;
+                        break;
+                }
+
+                var root = GameObject.Instantiate(prefab);
+                root.name = $"{type}_{id}";
+                if (config.root != null) { root.transform.SetParent(config.root); }
+
+                entity.Root = root;
+                entity.Renderer = root.GetComponentInChildren<SpriteRenderer>();
+                entity.Label = root.GetComponentInChildren<TMP_Text>();
+                entity.Health = root.GetComponentsInChildren<Image>().FirstOrDefault(x => x.name == "Fill");
+            }
+            else
+            {
+                var root = new GameObject(id);
+                if (config.root != null) { root.transform.SetParent(config.root); }
+                root.transform.localScale = Vector3.one * config.scale;
+
+                var renderer = root.AddComponent<SpriteRenderer>();
+                renderer.sprite = CreateCircleSprite();
+                renderer.color = Color.black;
+                renderer.sortingLayerID = SortingLayer.NameToID("Units");
+
+                var labelObject = new GameObject("Label");
+                labelObject.transform.SetParent(root.transform);
+                labelObject.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+
+                var text = labelObject.AddComponent<TextMeshPro>();                
+                text.fontSize = config.fontSize;
+                text.alignment = TextAlignmentOptions.Center;
+                text.color = Color.black;
+                text.sortingLayerID = SortingLayer.NameToID("UI");
+                text.textWrappingMode = TextWrappingModes.Normal;
+
+                entity.Root = root;
+                entity.Renderer = renderer;
+                entity.Label = text;
+                entity.Health = null;
+            }
+
+            // set label
+            entity.Label.text = id.Split("_").FirstOrDefault();
 
             entities[id] = entity;
             return entity;

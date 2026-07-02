@@ -5,7 +5,7 @@ namespace Manager.Simulations
 {
     public struct EntityMovedSimulationFrame : ISimulationFrame
     {
-        public string Entity { get; set; }
+        public string EntityId { get; set; }
         public Vector2 Position { get; set; }
 
         //base

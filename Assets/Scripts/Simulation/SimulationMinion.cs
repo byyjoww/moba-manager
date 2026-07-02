@@ -13,10 +13,9 @@ namespace Manager.Simulations
             Super,
         }
         
-        public MinionType Type;
-        public TeamSide Side;
-        public Lane Lane;
-        public float PathProgress;
+        public MinionType Type { get; set; }
+        public Lane Lane { get; set; }
+        public float PathProgress { get; set; }
 
         public override string ToString()
         {
